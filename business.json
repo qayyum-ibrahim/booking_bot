@@ -1,0 +1,19 @@
+{
+  "name": "Glow Room",
+  "note": "Demo bot for a made-up salon",
+  "timezone": "Europe/London",
+  "currency": "$",
+  "hours": { "Mon": null, "Tue": ["09:00", "18:00"], "Wed": ["09:00", "18:00"], "Thu": ["09:00", "19:00"], "Fri": ["09:00", "19:00"], "Sat": ["10:00", "16:00"], "Sun": null },
+  "services": [
+    { "id": "haircut", "name": "Haircut", "price": 35, "minutes": 45, "words": ["haircut", "hair cut", "trim", "cut"] },
+    { "id": "braids", "name": "Braids", "price": 90, "minutes": 120, "words": ["braid", "braids", "braiding", "cornrow", "cornrows"] },
+    { "id": "facial", "name": "Facial", "price": 50, "minutes": 60, "words": ["facial", "face treatment", "skin"] }
+  ],
+  "answers": [
+    { "id": "address", "about": "where the salon is, address, directions", "words": ["where", "address", "located", "location", "directions"], "text": "We are at 12 Market Street, next to the library." },
+    { "id": "parking", "about": "parking", "words": ["park", "parking", "car"], "text": "Yes, there is free parking behind the building." },
+    { "id": "payment", "about": "ways to pay", "words": ["pay", "card", "cash", "transfer"], "text": "You can pay by card or cash after your visit." },
+    { "id": "late", "about": "arriving late", "words": ["late", "running late"], "text": "If you are up to 15 minutes late, we will still see you. After that we may need to move your booking." },
+    { "id": "walkin", "about": "coming without a booking", "words": ["walk in", "walk-in", "without booking", "without a booking"], "text": "Walk-ins are welcome if there is a free chair, but booking is safer." }
+  ]
+}

@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Glow Room owner page</title>
+<style>*{box-sizing:border-box;margin:0}body{font:18px/1.45 Poppins,system-ui,sans-serif;background:#fff;color:#17130a;padding:26px 28px}h1{font-size:28px;line-height:1.2}h2{font-size:20px;margin:28px 0 8px}
+table{width:100%;border-collapse:collapse;margin-top:16px}th{text-align:left;font-size:15px;color:#5b5647;font-weight:500}td,th{padding:11px 10px 11px 0;border-bottom:1px solid #ded9ca}td:first-child{font-weight:600}.new td{background:#fff0c2}.cancelled td{color:#6d6857;text-decoration:line-through}
+p{padding:9px 0;border-bottom:1px solid #ded9ca;overflow-wrap:anywhere}form{margin-top:18px;display:flex;gap:8px}input,button{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid #a9a493}button{background:#1f35c7;color:#fff;border:0;font-weight:600}</style>
+<h1>Bookings</h1><form id="f"><input id="k" type="password" aria-label="Owner key" placeholder="Owner key"><button>Open</button></form><div id="m"></div>
+<div id="v" hidden><table><thead><tr><th>Name<th>Service<th>Day<th>Time</tr></thead><tbody id="b"></tbody></table><h2>Alerts</h2><div id="a"></div></div>
+<script>
+const $=i=>document.getElementById(i);let key="",seen=null;
+async function load(){const r=await fetch("/api/owner",{headers:{"x-owner-key":key}});if(!r.ok){$("m").textContent="That key is not right.";return}const d=await r.json();$("m").textContent="";$("f").hidden=true;$("f").style.display="none";$("v").hidden=false;
+$("b").replaceChildren(...d.bookings.map(x=>{const t=document.createElement("tr");for(const k of["name","service","day","time"]){const c=document.createElement("td");c.textContent=x[k];t.append(c)}t.className=x.status=="cancelled"?"cancelled":seen&&!seen.has(x.id)?"new":"";return t}));if(!seen)seen=new Set(d.bookings.map(x=>x.id));
+$("a").replaceChildren(...(d.alerts.length?d.alerts:["No alerts yet."]).map(x=>{const p=document.createElement("p");p.textContent=x;return p}))}
+$("f").onsubmit=e=>{e.preventDefault();key=$("k").value;load().then(()=>{if(!$("v").hidden)setInterval(load,1500)})};
+</script></html>
