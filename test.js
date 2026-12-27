@@ -99,3 +99,8 @@ test("a whole booking on WhatsApp through the real server", async () => {
     assert.equal((await (await fetch(url + "/api/owner", { headers: { "x-owner-key": "o" } })).json()).bookings[0].name, "Amara");
   } finally { p.kill(); }
 });
+test("a day or time the AI leaves out is still used, and removing a booking cancels it", async () => {
+  const f = global.fetch; global.fetch = async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"intent":"book","service":"haircut","date":null,"time":null,"name":null,"answer":null}' }] } }] }) });
+  try { assert.match((await run(fresh(makeUnderstand({ key: "k" })), "a", "abeg I wan trim am friday 2:30pm")).text, /2:30 PM on Fri 8 Jan/); } finally { global.fetch = f; }
+  for (const t of ["please remove my booking", "sorry I can't make it", "cancel my booking"]) assert.equal(rules(t, { business, today: "2027-01-05" }).intent, "cancel");
+});
