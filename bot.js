@@ -12,7 +12,8 @@ function makeBot({ business: b, understand, dbPath = ":memory:", clock = () => n
   const db = new DatabaseSync(dbPath);
   db.exec(`CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY, chat TEXT NOT NULL, name TEXT NOT NULL, service TEXT NOT NULL,
     date TEXT NOT NULL, start INTEGER NOT NULL, finish INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'booked', reminded INTEGER NOT NULL DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS chats(chat TEXT PRIMARY KEY, state TEXT NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS chats(chat TEXT PRIMARY KEY, state TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS seen(chat TEXT PRIMARY KEY, at INTEGER NOT NULL, address TEXT NOT NULL);`);
   const local = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: b.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(clock()).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute }; };
   const service = id => b.services.find(s => s.id === id);
   const clash = (date, start, finish) => !!db.prepare("SELECT 1 FROM bookings WHERE status='booked' AND date=? AND start<? AND finish>?").get(date, finish, start);
@@ -44,7 +45,7 @@ function makeBot({ business: b, understand, dbPath = ":memory:", clock = () => n
     const list = free(d.date, d.service);
     if (!d.time || !list.includes(d.time)) {
       const asked = d.time; d.time = null; st.waiting = "time";
-      return say(asked ? `Sorry, ${nice(asked)} is not free on ${niceDate(d.date)}. The nearest free times are:` : `${niceDate(d.date)} is open for a ${s.name.toLowerCase()}. Which time?`, near(list, asked).map(nice));
+      return say(asked ? `Sorry, ${nice(asked)} is not free on ${niceDate(d.date)}. The nearest free times are:` : `${niceDate(d.date)} is open. Which time for your ${s.name.toLowerCase()}?`, near(list, asked).map(nice));
     }
     if (!d.name) { st.waiting = "name"; return say(`${nice(d.time)} on ${niceDate(d.date)} is free. What name should I use?`); }
     st.waiting = "confirm";
@@ -77,8 +78,9 @@ function makeBot({ business: b, understand, dbPath = ":memory:", clock = () => n
     if (!text) return say("Please send me a text message.");
     const row = db.prepare("SELECT state FROM chats WHERE chat=?").get(chat);
     const st = row ? JSON.parse(row.state) : { draft: {}, waiting: null };
-    const u = await understand(text, { business: b, today: local().date, draft: st.draft, waiting: st.waiting });
+    const u = await understand(text, { business: b, today: local().date, draft: st.draft, waiting: st.waiting, tapped: (st.buttons || []).includes(text) });
     const r = reply(chat, st, u, text);
+    st.buttons = r.buttons;
     db.prepare("INSERT INTO chats(chat,state) VALUES(?,?) ON CONFLICT(chat) DO UPDATE SET state=excluded.state").run(chat, JSON.stringify(st));
     return r;
   }
@@ -123,9 +125,12 @@ function makeBot({ business: b, understand, dbPath = ":memory:", clock = () => n
   function dueReminders() {
     const n = local(), t = addDays(n.date, 1);
     const due = db.prepare("SELECT * FROM bookings WHERE status='booked' AND reminded=0 AND ((date=? AND start>?) OR (date=? AND start<=?))").all(n.date, n.min, t, n.min);
-    return due.map(k => { db.prepare("UPDATE bookings SET reminded=1 WHERE id=?").run(k.id); return { chat: k.chat, text: `Reminder: ${service(k.service).name} at ${b.name} on ${niceDate(k.date)} at ${nice(hhmm(k.start))}. Say "cancel my booking" if you cannot come.` }; });
+    return due.map(k => { db.prepare("UPDATE bookings SET reminded=1 WHERE id=?").run(k.id); return { chat: k.chat, name: k.name, service: service(k.service).name, when: `${niceDate(k.date)} at ${nice(hhmm(k.start))}`, text: `Reminder: ${service(k.service).name} at ${b.name} on ${niceDate(k.date)} at ${nice(hhmm(k.start))}. Say "cancel my booking" if you cannot come.` }; });
   }
   const add = (name, sid, date, time) => db.prepare("INSERT INTO bookings(chat,name,service,date,start,finish) VALUES('staff',?,?,?,?,?)").run(name, sid, date, mins(time), mins(time) + service(sid).minutes);
-  return { handle, list, dueReminders, add, free };
+  // When a customer last wrote, and where to reply.
+  const seen = (chat, address) => db.prepare("INSERT INTO seen(chat,at,address) VALUES(?,?,?) ON CONFLICT(chat) DO UPDATE SET at=excluded.at,address=excluded.address").run(chat, Date.now(), JSON.stringify(address));
+  const lastSeen = chat => { const k = db.prepare("SELECT at,address FROM seen WHERE chat=?").get(chat); return k && { at: k.at, address: JSON.parse(k.address) }; };
+  return { handle, list, dueReminders, add, free, seen, lastSeen };
 }
 module.exports = { makeBot };
